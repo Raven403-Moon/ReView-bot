@@ -1,10 +1,34 @@
+import os
+import asyncio
+from aiohttp import web
 import discord
 from discord import app_commands
-import datetime  # 시간 표시를 위해 추가
+import datetime
 
-# 테스트할 디스코드 서버(길드)의 ID를 입력해주세요 (숫자만)
-MY_GUILD_ID = discord.Object(id=1522258750722015292) # 여기에 본인 서버 ID를 넣으세요!
+# 테스트할 디스코드 서버(길드)의 ID (숫자만)
+MY_GUILD_ID = discord.Object(id=1522258750722015292)
 
+# ========================================================
+# 1. Render 포트 체크 통과용 미니 웹 서버 설정
+# ========================================================
+async def handle(request):
+    return web.Response(text="Bot is running smoothly!")
+
+async def start_web_server():
+    app = web.Application()
+    app.router.add_get('/', handle)
+    runner = web.AppRunner(app)
+    await runner.setup()
+    
+    # Render가 주는 PORT 환경변수를 읽고, 없으면 8080을 씁니다.
+    port = int(os.environ.get("PORT", 8080))
+    site = web.TCPSite(runner, '0.0.0.0', port)
+    await site.start()
+    print(f"[Render] 웹 서버가 {port}번 포트에서 시작되었습니다.")
+
+# ========================================================
+# 2. 디스코드 봇 설정 (기존 코드 유지)
+# ========================================================
 class MyBot(discord.Client):
     def __init__(self):
         super().__init__(intents=discord.Intents.default())
@@ -36,25 +60,37 @@ async def on_ready():
 async def review(interaction: discord.Interaction, 별개수: app_commands.Choice[int], 리뷰작성: str):
     user = interaction.user
     
-    # 1. 리뷰를 예쁘게 보여줄 Embed(메시지 박스) 생성
+    # 1. 리뷰를 예쁘게 보여줄 Embed 생성
     embed = discord.Embed(
         title="✨ 새로운 리뷰가 등록되었습니다!",
         description=f"**리뷰 내용**\n{리뷰작성}",
-        color=0xFFD700, # 황금색 별 색상
-        timestamp=datetime.datetime.now(datetime.timezone.utc) # 생성 시점에 현재 시간 바로 주입
+        color=0xFFD700, 
+        timestamp=datetime.datetime.now(datetime.timezone.utc)
     )
     
-    # 유저의 프로필 닉네임과 프사를 상단에 배치
     embed.set_author(name=f"{user.display_name} 님의 리뷰", icon_url=user.display_avatar.url)
-    
-    # 별 개수 표시 추가
     embed.add_field(name="평점", value=f"{별개수.name} ({별개수.value}/5)", inline=False)
 
-    # 2. 채널에 봇이 메시지를 직접 전송 (유저가 삭제/수정 불가)
+    # 2. 채널에 전송
     await interaction.channel.send(embed=embed)
 
-    # 3. 명령어를 친 유저에게만 "등록 완료" 비밀 메시지 보내기 (다른 사람에겐 안 보임)
+    # 3. 비밀 메시지 전송
     await interaction.response.send_message("리뷰가 성공적으로 등록되었습니다!", ephemeral=True)
 
-# 1단계에서 재발행한 안전한 봇 토큰을 입력하세요.
-bot.run('MTUyNTQ4MTE5MDc4ODgyNTEzOA.Gh6UfF.bTNaEOLPPxdiS7DzkR9eCHazgDDZykjm7kt9Hw')
+# ========================================================
+# 3. 웹 서버와 디스코드 봇을 동시에 실행하는 메인 함수
+# ========================================================
+async def main():
+    # Render의 포트 스캔을 통과시키기 위해 웹 서버를 먼저 실행합니다.
+    await start_web_server()
+    
+    # 디스코드 봇을 실행합니다.
+    async with bot:
+        # 안전을 위해 토큰을 Render 환경 변수(Environment Variables)에 DISCORD_TOKEN으로 넣는 것을 추천합니다.
+        # 일단은 기존에 작성하신 토큰을 그대로 유지해 두었습니다.
+        token = os.environ.get("DISCORD_TOKEN", "MTUyNTQ4MTE5MDc4ODgyNTEzOA.Gh6UfF.bTNaEOLPPxdiS7DzkR9eCHazgDDZykjm7kt9Hw")
+        await bot.start(token)
+
+if __name__ == "__main__":
+    # 기존 bot.run() 대신 asyncio를 통해 main()을 실행합니다.
+    asyncio.run(main())
