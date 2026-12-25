@@ -81,14 +81,16 @@ async def review(interaction: discord.Interaction, 별개수: app_commands.Choic
 # 3. 웹 서버와 디스코드 봇을 동시에 실행하는 메인 함수
 # ========================================================
 async def main():
+    # 환경 변수에서만 토큰을 읽고 설정이 없으면 시작하지 않습니다.
+    token = os.environ.get("DISCORD_TOKEN", "").strip()
+    if not token:
+        raise SystemExit("DISCORD_TOKEN 환경 변수를 설정해주세요.")
+
     # Render의 포트 스캔을 통과시키기 위해 웹 서버를 먼저 실행합니다.
     await start_web_server()
-    
+
     # 디스코드 봇을 실행합니다.
     async with bot:
-        # 안전을 위해 토큰을 Render 환경 변수(Environment Variables)에 DISCORD_TOKEN으로 넣는 것을 추천합니다.
-        # 일단은 기존에 작성하신 토큰을 그대로 유지해 두었습니다.
-        token = os.environ.get("DISCORD_TOKEN", "MTUyNTQ4MTE5MDc4ODgyNTEzOA.Gh6UfF.bTNaEOLPPxdiS7DzkR9eCHazgDDZykjm7kt9Hw")
         await bot.start(token)
 
 if __name__ == "__main__":
